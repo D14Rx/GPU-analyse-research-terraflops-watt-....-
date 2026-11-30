@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NVIDIA Semiconductor Market Intelligence Portal [DeepTech Spike Project]</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2376B900'/%3E%3Ctext x='16' y='23' font-family='Helvetica,Arial' font-size='20' font-weight='bold' text-anchor='middle' fill='%23000'%3EN%3C/text%3E%3C/svg%3E" />
+<meta name="description" content="A tool for analyzing transistor density, VRAM architecture evolution and chip energy efficiency." />
+<style>
+  :root{
+    --nv:#76B900; --nv-dim:#5d9100; --bg:#0B0E10; --bg-2:#101518; --card:#141A1E;
+    --line:#1E262B; --line-2:#2A343A; --ink:#E8EDF0; --muted:#8C979E; --amber:#F0A202;
+    --blue:#3A6EA5; --red:#D1495B; --teal:#2F8F83;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 620px at 12% -10%, rgba(118,185,0,.13), transparent 60%),
+      radial-gradient(900px 520px at 92% 0%, rgba(58,110,165,.13), transparent 62%),
+      var(--bg);
+    color:var(--ink);
+    font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:34px 22px 70px}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  header.brand{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+  .logo{
+    width:46px;height:46px;border-radius:12px;flex:none;
+    background:linear-gradient(145deg,var(--nv),#3f6b00);
+    display:grid;place-items:center;color:#0B0E10;font-weight:800;font-size:20px;
+    box-shadow:0 8px 26px rgba(118,185,0,.28);
+  }
+  h1{font-size:clamp(21px,2.7vw,30px);line-height:1.2;margin:0;letter-spacing:-.02em;font-weight:800}
+  h1 .tag{color:var(--nv)}
+  .sub{color:var(--muted);margin:8px 0 0;max-width:74ch;font-size:14.5px}
+  .pill-live{
+    margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+    background:rgba(118,185,0,.10);border:1px solid rgba(118,185,0,.34);color:var(--nv);
+    font-size:12px;font-family:var(--mono);letter-spacing:.04em;white-space:nowrap
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--nv);box-shadow:0 0 0 4px rgba(118,185,0,.16)}
+
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:26px 0 8px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 16px;position:relative;overflow:hidden}
+  .tile::after{content:"";position:absolute;left:0;top:0;height:2px;width:100%;background:linear-gradient(90deg,var(--nv),transparent)}
+  .tile .k{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.09em}
+  .tile .v{font-size:26px;font-weight:800;margin-top:5px;letter-spacing:-.02em}
+  .tile .v small{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px}
+  .tile .n{color:var(--muted);font-size:12px;margin-top:3px}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:22px}
+  .panel h2{font-size:16px;margin:0 0 3px;letter-spacing:-.01em}
+  .panel .ph{color:var(--muted);font-size:13px;margin:0 0 16px}
+
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  button.btn{
+    appearance:none;cursor:pointer;font:inherit;font-size:13.5px;font-weight:650;
+    padding:10px 17px;border-radius:999px;color:var(--ink);
+    background:#10161A;border:1px solid var(--line-2);transition:.16s ease;
+  }
+  button.btn:hover{border-color:rgba(118,185,0,.55);color:#fff;transform:translateY(-1px)}
+  button.btn:focus-visible{outline:2px solid var(--nv);outline-offset:2px}
+  button.btn.active{background:linear-gradient(180deg,#8ad000,var(--nv));color:#0B0E10;border-color:transparent;
+    box-shadow:0 6px 20px rgba(118,185,0,.30)}
+  button.btn.ghost{background:transparent}
+
+  .chart-frame{
+    background:#fff;border-radius:14px;padding:10px;position:relative;min-height:340px;
+    display:grid;place-items:center;overflow:hidden;border:1px solid var(--line-2)
+  }
+  .chart-frame img{display:block;width:100%;height:auto;max-height:640px;object-fit:contain}
+  .chart-frame.loading::after{
+    content:"";position:absolute;inset:0;background:rgba(255,255,255,.72);
+    backdrop-filter:saturate(.4);animation:pulse 1.1s ease-in-out infinite
+  }
+  @keyframes pulse{0%,100%{opacity:.45}50%{opacity:.85}}
+  .chart-frame .placeholder{color:#7A838A;text-align:center;font-size:14px;padding:60px 20px}
+  .err{margin-top:12px;padding:10px 13px;border-radius:10px;background:rgba(209,73,91,.12);
+    border:1px solid rgba(209,73,91,.42);color:#ffb3bd;font-size:13px}
+  .hint{color:var(--muted);font-size:12.5px;margin-top:11px}
+
+  .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;margin-bottom:14px}
+  .f{display:flex;flex-direction:column;gap:5px}
+  .f label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+  .f input,.f select{
+    background:#0D1215;border:1px solid var(--line-2);color:var(--ink);border-radius:9px;
+    padding:8px 10px;font:inherit;font-size:13.5px;width:100%
+  }
+  .f input:focus,.f select:focus{outline:none;border-color:var(--nv)}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+  table{width:100%;border-collapse:collapse;font-size:13.2px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em;font-weight:650;
+     position:sticky;top:0;background:var(--card)}
+  td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:rgba(118,185,0,.055)}
+  .tbl-wrap{overflow:auto;max-height:440px;border:1px solid var(--line);border-radius:12px}
+  .chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;letter-spacing:.05em;
+        border:1px solid var(--line-2);color:var(--muted);text-transform:uppercase}
+  .chip.nv{border-color:rgba(118,185,0,.45);color:var(--nv);background:rgba(118,185,0,.09)}
+  .chip.amd{border-color:rgba(58,110,165,.45);color:#8fb6e0;background:rgba(58,110,165,.12)}
+  .bar{height:6px;border-radius:99px;background:#1B2226;overflow:hidden;min-width:64px}
+  .bar > i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#4d7a00,var(--nv))}
+  .empty{padding:34px;text-align:center;color:var(--muted)}
+
+  footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;
+         display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  code{font-family:var(--mono);background:#0D1215;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
+  a{color:var(--nv)}
+  .spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(118,185,0,.25);border-top-color:var(--nv);
+        animation:sp .8s linear infinite;display:inline-block;vertical-align:-2px;margin-right:7px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="root">
+    <!-- Static shell: also the no-JavaScript / CDN-unavailable fallback target -->
+    <header class="brand">
+      <div class="logo">N</div>
+      <div>
+        <h1>NVIDIA Semiconductor Market Intelligence Portal <span class="tag">[DeepTech Spike Project]</span></h1>
+        <p class="sub">A tool for analyzing transistor density, VRAM architecture evolution and chip energy efficiency.</p>
+      </div>
+    </header>
+    <div class="panel"><h2>Loading portal…</h2><p class="ph">If this message persists, the JavaScript bundle could not be loaded.</p></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js" crossorigin></script>
+<script>
+window.__BOOTSTRAP__ = {
+  flagship: {{ flagship | tojson }},
+  insights: {{ insights | tojson }},
+  gpuCount: {{ gpu_count | tojson }}
+};
+</script>
+<script>
+{% raw %}
+(function () {
+  "use strict";
+
+  var BOOT = window.__BOOTSTRAP__ || { flagship: [], insights: {}, gpuCount: 0 };
+
+  /* ------------------------------------------------------------------ utils */
+  function fmt(n, d) {
+    if (n === null || n === undefined || isNaN(n)) return "-";
+    return Number(n).toFixed(d === undefined ? 2 : d);
+  }
+  function sty(css) {
+    // React needs a style OBJECT; a CSS string is not accepted by React DOM
+    var obj = {};
+    css.split(";").forEach(function (decl) {
+      var i = decl.indexOf(":");
+      if (i > 0) {
+        var key = decl.slice(0, i).trim().replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
+        obj[key] = decl.slice(i + 1).trim();
+      }
+    });
+    return obj;
+  }
+  function barStyle(score) {
+    // htm turns `${{...}}` into a string, so object props must go through a variable
+    return { width: Math.max(0, Math.min(100, Math.round(score * 100))) + "%" };
+  }
+  function usd(n) {
+    if (n === null || n === undefined) return "-";
+    return "$" + Number(n).toLocaleString("en-US");
+  }
+  function getJSON(url) {
+    return fetch(url, { headers: { Accept: "application/json" } }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  /* =======================================================================
+     Vanilla fallback - used when the React CDN is unreachable.
+     ======================================================================= */
+  function vanillaFallback() {
+    var root = document.getElementById("root");
+    var CH = [
+      { label: "Show Transistor Density", url: "/chart/transistors" },
+      { label: "VRAM Evolution (AI Era)", url: "/chart/vram_evolution" },
+      { label: "Energy Efficiency Analysis", url: "/chart/efficiency" }
+    ];
+    root.innerHTML =
+      '<header class="brand"><div class="logo">N</div><div>' +
+      '<h1>NVIDIA Semiconductor Market Intelligence Portal <span class="tag">[DeepTech Spike Project]</span></h1>' +
+      '<p class="sub">A tool for analyzing transistor density, VRAM architecture evolution and chip energy efficiency.</p>' +
+      '</div><span class="pill-live"><span class="dot"></span>FastAPI + SQLite</span></header>' +
+      '<div class="panel"><h2>Chart explorer</h2>' +
+      '<p class="ph">Rendered on demand by the FastAPI backend with Matplotlib.</p>' +
+      '<div class="btns">' + CH.map(function (c, i) {
+        return '<button class="btn' + (i === 0 ? " active" : "") + '" data-url="' + c.url + '">' + c.label + '</button>';
+      }).join("") + '</div>' +
+      '<div class="chart-frame"><img id="current-chart" src="/chart/transistors" alt="GPU scaling chart" /></div>' +
+      '</div>' +
+      '<div class="panel"><h2>Flagship dataset</h2><p class="ph">Embedded in app.py.</p>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Model</th><th>Year</th><th class="num">MSRP</th>' +
+      '<th class="num">Transistors (B)</th><th class="num">VRAM (GB)</th><th class="num">TDP (W)</th>' +
+      '<th class="num">B/W</th></tr></thead><tbody>' +
+      BOOT.flagship.map(function (r) {
+        return "<tr><td>" + r["Model"] + "</td><td class=\"num\">" + r["Release Year"] +
+          "</td><td class=\"num\">" + usd(r["MSRP (USD)"]) + "</td><td class=\"num\">" +
+          r["Transistors (B)"] + "</td><td class=\"num\">" + r["VRAM (GB)"] + "</td><td class=\"num\">" +
+          r["TDP (W)"] + "</td><td class=\"num\">" + fmt(r["Transistors per Watt (B/W)"], 3) + "</td></tr>";
+      }).join("") + "</tbody></table></div></div>";
+
+    var frame = root.querySelector(".chart-frame");
+    var img = root.getElementById ? null : document.getElementById("current-chart");
+    img = document.getElementById("current-chart");
+    root.querySelectorAll("button.btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        root.querySelectorAll("button.btn").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        frame.classList.add("loading");
+        var next = new Image();
+        next.onload = function () {
+          img.src = next.src; frame.classList.remove("loading");
+        };
+        next.onerror = function () { frame.classList.remove("loading"); };
+        next.src = btn.getAttribute("data-url") + "?t=" + Date.now();
+      });
+    });
+  }
+
+  /* =======================================================================
+     React application (htm - no build step required)
+     ======================================================================= */
+  function mountReact() {
+    var html = htm.bind(React.createElement);
+    var useState = React.useState, useEffect = React.useEffect, useCallback = React.useCallback, useRef = React.useRef;
+
+    var CHARTS = [
+      {
+        id: "transistors",
+        label: "Show Transistor Density",
+        url: "/chart/transistors",
+        hint: "Horizontal bars: transistor count per flagship GPU, smallest to largest - 12 B to 208 B in eight years."
+      },
+      {
+        id: "vram",
+        label: "VRAM Evolution (AI Era)",
+        url: "/chart/vram_evolution",
+        hint: "Line chart of VRAM per generation: flat through the gaming era, then the AI-era staircase to 192 GB."
+      },
+      {
+        id: "efficiency",
+        label: "Energy Efficiency Analysis",
+        url: "/chart/efficiency",
+        hint: "Custom metric - transistors per watt - with VRAM per watt as the secondary lens for real deployments."
+      }
+    ];
+
+    function Tile(props) {
+      return html`
+        <div className="tile">
+          <div className="k">${props.k}</div>
+          <div className="v">${props.v}${props.small ? html`<small key="small">${props.small}</small>` : null}</div>
+          <div className="n">${props.n}</div>
+        </div>`;
+    }
+
+    function Finder() {
+      var st = useState({ q: "", vendor: "", segment: "", max_tdp: "", min_vram: "", max_msrp: "", sort_by: "optimal_score", order: "desc" });
+      var filters = st[0], setFilters = st[1];
+      var filtersRef = useRef(filters);
+      filtersRef.current = filters;
+      var rs = useState(null), data = rs[0], setData = rs[1];
+      var es = useState(null), err = es[0], setErr = es[1];
+      var ls = useState(false), loading = ls[0], setLoading = ls[1];
+
+      var query = useCallback(function (overrides) {
+        var f = Object.assign({}, filtersRef.current, overrides || {});
+        var p = new URLSearchParams();
+        Object.keys(f).forEach(function (k) {
+          if (f[k] !== "" && f[k] !== null && f[k] !== undefined) p.set(k, f[k]);
+        });
+        setLoading(true); setErr(null);
+        return getJSON("/api/gpus?" + p.toString())
+          .then(function (d) { setData(d); })
+          .catch(function (e) { setErr(String(e)); })
+          .finally(function () { setLoading(false); });
+      }, []);
+
+      useEffect(function () { query(); }, []);
+
+      function set(k, v) {
+        var next = Object.assign({}, filtersRef.current); next[k] = v;
+        filtersRef.current = next; setFilters(next); query(next);
+      }
+      function quick(mode) {
+        var next = Object.assign({}, filtersRef.current);
+        next.sort_by = mode === "lightweight" ? "vram_per_watt" : (mode === "powerful" ? "transistors_per_watt" : "optimal_score");
+        next.order = "desc";
+        filtersRef.current = next; setFilters(next); query(next);
+      }
+
+      var rows = (data && data.results) || [];
+
+      // debounce auto-search so that typing filters the catalogue without pressing Enter
+      var timer = useRef(null);
+      var debounce = function (patch) {
+        var next = Object.assign({}, filtersRef.current, patch);
+        filtersRef.current = next; setFilters(next);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(function () { query(); }, 280);   // read the latest filters at fire time
+      };
+
+      return html`
+        <div className="panel">
+          <h2>GPU Finder - search the SQLite catalogue</h2>
+          <p className="ph">
+            ${BOOT.gpuCount} parts indexed. Filtering, metric computation and the composite
+            <code>optimal_score</code> (40% transistors/W + 35% VRAM/W + 25% value) are executed in SQL.
+          </p>
+
+          <div className="filters">
+            <div className="f"><label>Search</label>
+              <input value=${filters.q} placeholder="e.g. Blackwell, Hopper"
+                     onInput=${function (e) { debounce({ q: e.target.value }); }}
+                     onKeyDown=${function (e) { if (e.key === "Enter") query(); }} /></div>
+            <div className="f"><label>Vendor</label>
+              <select value=${filters.vendor} onChange=${function (e) { set("vendor", e.target.value); }}>
+                <option value="">All vendors</option><option value="NVIDIA">NVIDIA</option><option value="AMD">AMD</option>
+              </select></div>
+            <div className="f"><label>Segment</label>
+              <select value=${filters.segment} onChange=${function (e) { set("segment", e.target.value); }}>
+                <option value="">All segments</option><option value="consumer">Consumer</option>
+                <option value="workstation">Workstation</option><option value="datacenter">Datacenter</option>
+              </select></div>
+            <div className="f"><label>Max TDP (W)</label>
+              <input type="number" min="0" step="10" value=${filters.max_tdp} placeholder="e.g. 300"
+                     onInput=${function (e) { debounce({ max_tdp: e.target.value }); }}
+                     onKeyDown=${function (e) { if (e.key === "Enter") query(); }} /></div>
+            <div className="f"><label>Min VRAM (GB)</label>
+              <input type="number" min="0" step="1" value=${filters.min_vram} placeholder="e.g. 16"
+                     onInput=${function (e) { debounce({ min_vram: e.target.value }); }}
+                     onKeyDown=${function (e) { if (e.key === "Enter") query(); }} /></div>
+            <div className="f"><label>Max MSRP ($)</label>
+              <input type="number" min="0" step="100" value=${filters.max_msrp} placeholder="e.g. 5000"
+                     onInput=${function (e) { debounce({ max_msrp: e.target.value }); }}
+                     onKeyDown=${function (e) { if (e.key === "Enter") query(); }} /></div>
+            <div className="f"><label>Sort by</label>
+              <select value=${filters.sort_by} onChange=${function (e) { set("sort_by", e.target.value); }}>
+                <option value="optimal_score">Optimal score</option>
+                <option value="vram_per_watt">VRAM per watt</option>
+                <option value="transistors_per_watt">Transistors per watt</option>
+                <option value="vram_gb">VRAM capacity</option>
+                <option value="tdp_w">Power draw</option>
+                <option value="msrp_usd">Price</option>
+                <option value="release_year">Release year</option>
+              </select></div>
+          </div>
+
+          <div className="actions" style=${sty("margin-bottom:14px")}>
+            <button className="btn" onClick=${function () { query(); }}>Apply filters</button>
+            <button className="btn ghost" onClick=${function () { quick("balanced"); }}>Balanced picks</button>
+            <button className="btn ghost" onClick=${function () { quick("lightweight"); }}>Lightweight picks</button>
+            <button className="btn ghost" onClick=${function () { quick("powerful"); }}>Most powerful per watt</button>
+            ${loading ? html`<span key="loading" className="hint"><span className="spin"></span>Querying SQLite…</span>` : null}
+          </div>
+
+          ${err ? html`<div key="qerr" className="err">Query failed: ${err}</div>` : null}
+
+          <div className="tbl-wrap">
+            ${rows.length === 0 && !loading
+              ? html`<div key="empty" className="empty">No parts match these filters. Loosen a constraint and try again.</div>`
+              : html`<table key="parts">
+                  <thead><tr>
+                    <th>Model</th><th>Vendor</th><th>Segment</th><th className="num">Year</th>
+                    <th className="num">VRAM</th><th className="num">TDP</th><th className="num">Transistors</th>
+                    <th className="num">MSRP</th><th className="num">B/W</th><th className="num">GB/W</th><th>Optimal</th>
+                  </tr></thead>
+                  <tbody>
+                    ${rows.map(function (r) {
+                      return html`<tr key=${r.id}>
+                        <td><strong>${r.model}</strong>${r.notes ? html`<div key="note" style=${sty("color:var(--muted);font-size:11.5px")}>${r.notes}</div>` : null}</td>
+                        <td><span className=${"chip " + (r.vendor === "NVIDIA" ? "nv" : "amd")}>${r.vendor}</span></td>
+                        <td><span className="chip">${r.segment}</span></td>
+                        <td className="num">${r.release_year}</td>
+                        <td className="num">${r.vram_gb} GB</td>
+                        <td className="num">${r.tdp_w} W</td>
+                        <td className="num">${r.transistors_b} B</td>
+                        <td className="num">${usd(r.msrp_usd)}</td>
+                        <td className="num">${fmt(r.transistors_per_watt, 3)}</td>
+                        <td className="num">${fmt(r.vram_per_watt, 3)}</td>
+                        <td><div className="bar" title=${fmt(r.optimal_score, 3)}><i style=${barStyle(r.optimal_score)}></i></div></td>
+                      </tr>`;
+                    })}
+                  </tbody></table>`}
+          </div>
+          <p className="hint">
+            ${data ? data.total + " matching parts" : ""} - try <code>max_tdp=300</code> and
+            <code>min_vram=24</code> to isolate lightweight but capable accelerators.
+          </p>
+        </div>`;
+    }
+
+    function App() {
+      var s1 = useState("transistors"), active = s1[0], setActive = s1[1];
+      var s2 = useState(null), src = s2[0], setSrc = s2[1];
+      var s3 = useState(false), loading = s3[0], setLoading = s3[1];
+      var s4 = useState(null), error = s4[0], setError = s4[1];
+      var ins = BOOT.insights || {};
+
+      var load = useCallback(function (chart) {
+        setActive(chart.id); setLoading(true); setError(null);
+        var url = chart.url + (chart.url.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now();
+        fetch(url)
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+          .then(function (blob) { setSrc(URL.createObjectURL(blob)); })
+          .catch(function (e) { setError(String(e)); })
+          .finally(function () { setLoading(false); });
+      }, []);
+
+      useEffect(function () { load(CHARTS[0]); }, [load]);
+
+      var chart = CHARTS.filter(function (c) { return c.id === active; })[0] || CHARTS[0];
+
+      var chartButtons = CHARTS.map(function (c) {
+        return html`<button key=${c.id} className=${"btn" + (c.id === active ? " active" : "")}
+          onClick=${function () { load(c); }}>${c.label}</button>`;
+      });
+
+      var chartNode = src
+        ? html`<img key="chart" id="current-chart" src=${src} alt=${chart.label} />`
+        : html`<div key="ph" className="placeholder">Select a chart above to render it.</div>`;
+
+      return html`
+        <header key="hdr" className="brand">
+          <div className="logo">N</div>
+          <div>
+            <h1>NVIDIA Semiconductor Market Intelligence Portal <span className="tag">[DeepTech Spike Project]</span></h1>
+            <p className="sub">A tool for analyzing transistor density, VRAM architecture evolution and chip energy efficiency.</p>
+          </div>
+          <span className="pill-live"><span className="dot"></span>FastAPI · SQLite · ${BOOT.gpuCount} parts</span>
+        </header>
+
+        <div key="tiles" className="tiles">
+          <${Tile} key="Transistor density" k="Transistor density" v=${ins.transistor_multiple + "x"} small="since 2017"
+                    n="GTX 1080 Ti 12 B → B200 208 B" />
+          <${Tile} key="Memory per socket" k="Memory per socket" v=${ins.vram_multiple + "x"} small="VRAM"
+                    n="11 GB → 192 GB" />
+          <${Tile} key="Energy efficiency" k="Energy efficiency" v=${ins.efficiency_multiple + "x"} small="per watt"
+                    n=${fmt(ins.efficiency_now_b_per_w, 3) + " B/W today"} />
+          <${Tile} key="Price per billion transistors" k="Price per billion transistors" v=${usd(ins.price_per_billion_transistors_now)}
+                    n=${ins.price_per_billion_transistors_then + "x cheaper than in 2017"} />
+        </div>
+
+        <div key="chartpanel" className="panel">
+          <h2>Chart explorer</h2>
+          <p className="ph">Every image is rendered on demand by the FastAPI backend with Matplotlib and streamed back as PNG.</p>
+          <div className="btns">
+            ${chartButtons}
+          </div>
+          <div className=${"chart-frame" + (loading ? " loading" : "")}>
+            ${chartNode}
+          </div>
+          ${error ? html`<div key="cerr" className="err">Chart request failed: ${error}</div>` : null}
+          <p className="hint">${chart.hint}</p>
+        </div>
+
+        <${Finder} key="finder" />
+
+        <footer key="foot">
+          <span>Data: embedded flagship dataset (2017-2025) + SQLite catalogue · Charts: Matplotlib · API: FastAPI · UI: React 18 (htm, no build step)</span>
+          <span>Interactive API docs: <a href="/docs">/docs</a> · <a href="/api/summary">/api/summary</a> · <a href="/api/gpus?max_tdp=300">/api/gpus</a></span>
+        </footer>`;
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
+  }
+
+  if (window.React && window.ReactDOM && window.htm) {
+    try { mountReact(); }
+    catch (err) { console.error("React mount failed, falling back to vanilla UI", err); vanillaFallback(); }
+  } else {
+    vanillaFallback();
+  }
+})();
+{% endraw %}
+</script>
+</body>
+</html>
